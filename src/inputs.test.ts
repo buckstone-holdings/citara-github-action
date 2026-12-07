@@ -82,7 +82,8 @@ describe("readInputs", () => {
     const inputs = readInputs(
       getter({
         ...base,
-        headers: "# comment\nx-vercel-protection-bypass: s3cret\nX-Empty:\n\nAuthorization: Bearer t: 1",
+        headers:
+          "# comment\nx-vercel-protection-bypass: s3cret\nX-Empty:\n\nAuthorization: Bearer t: 1",
       }),
     );
     expect(inputs.headers).toEqual({

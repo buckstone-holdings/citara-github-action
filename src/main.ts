@@ -105,7 +105,9 @@ export async function run(deps: RunDeps = {}): Promise<void> {
     try {
       await core.summary.write();
     } catch (error) {
-      core.warning(`Could not write the job summary: ${error instanceof Error ? error.message : error}`);
+      core.warning(
+        `Could not write the job summary: ${error instanceof Error ? error.message : error}`,
+      );
     }
 
     core.setOutput("score", String(result.score));

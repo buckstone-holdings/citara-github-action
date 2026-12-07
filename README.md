@@ -104,14 +104,18 @@ Releases are cut automatically. When CI passes on `main`, [semantic-release](htt
 | `!` after the type, or a `BREAKING CHANGE:` footer       | major   |
 | `docs:`, `ci:`, `chore:`, `refactor:`, `test:`, `style:` | none    |
 
-Merge commits are ignored, so the commits on the branch (or the pull request title, when squash merging) must follow the convention. The tag is the version; `package.json` is not updated.
+Merge commits are ignored, so the commits on the branch (or the pull request title, when squash merging) must follow the convention. commitlint checks every message in the `commit-msg` hook and every pull request's commits in CI. The tag is the version; `package.json` is not updated.
 
 ## Development
 
 ```sh
 pnpm install
+pnpm format:check   # prettier (pnpm format to fix)
+pnpm lint           # eslint (pnpm lint --fix to fix)
 pnpm typecheck && pnpm test && pnpm build
 ```
+
+Commits run prettier and eslint on staged files (husky and lint-staged).
 
 `dist/` is committed because GitHub runs it directly. CI fails when it is stale, so run `pnpm build` and commit the result after changing `src/`.
 

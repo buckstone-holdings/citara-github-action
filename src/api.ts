@@ -100,10 +100,7 @@ function isScanResponse(value: unknown): value is ScanResponse {
  * Sends the scan request. Retries once on 429 (after Retry-After, up to 60 s),
  * on 502/503 and on network errors or timeouts. Other statuses fail at once.
  */
-export async function requestScan(
-  inputs: ActionInputs,
-  deps: ApiDeps = {},
-): Promise<ScanResponse> {
+export async function requestScan(inputs: ActionInputs, deps: ApiDeps = {}): Promise<ScanResponse> {
   const fetchImpl = deps.fetchImpl ?? fetch;
   const sleep = deps.sleep ?? defaultSleep;
   const endpoint = `${inputs.serverUrl}/api/v1/scans`;
@@ -111,7 +108,7 @@ export async function requestScan(
 
   let lastError: ApiError | undefined;
   for (let attempt = 0; attempt < 2; attempt += 1) {
-    let waitMs = 0;
+    let waitMs: number;
     try {
       const response = await fetchImpl(endpoint, {
         method: "POST",
@@ -130,10 +127,18 @@ export async function requestScan(
         try {
           parsed = await response.json();
         } catch {
-          throw new ApiError("The scan service returned an unreadable response.", 200, "bad_response");
+          throw new ApiError(
+            "The scan service returned an unreadable response.",
+            200,
+            "bad_response",
+          );
         }
         if (!isScanResponse(parsed)) {
-          throw new ApiError("The scan service returned an unexpected response.", 200, "bad_response");
+          throw new ApiError(
+            "The scan service returned an unexpected response.",
+            200,
+            "bad_response",
+          );
         }
         return parsed;
       }
