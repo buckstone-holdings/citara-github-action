@@ -12,21 +12,38 @@
     "build": "tsup",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "check-dist": "pnpm build && git diff --exit-code -- dist"
+    "check-dist": "pnpm build && git diff --exit-code -- dist",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "prepare": "husky"
   },
   "dependencies": {
     "@actions/core": "^1.11.1"
   },
   "devDependencies": {
+    "@commitlint/cli": "^21.3.0",
+    "@commitlint/config-conventional": "^21.3.0",
+    "@eslint/js": "^10.0.1",
     "@types/node": "^24.19.2",
     "conventional-changelog-conventionalcommits": "^9.3.1",
+    "eslint": "^9.39.5",
+    "globals": "^17.15.0",
+    "husky": "^9.1.7",
+    "lint-staged": "^17.7.0",
+    "prettier": "^3.10.2",
     "semantic-release": "25.0.9",
     "tsup": "^8.3.5",
     "typescript": "^5.6.3",
+    "typescript-eslint": "^8.75.0",
     "vitest": "^2.1.8"
   },
   "repository": {
     "type": "git",
     "url": "https://github.com/ABradwell/llm-ready-action.git"
+  },
+  "lint-staged": {
+    "*.{js,mjs,cjs,ts,json,md,yml,yaml}": "prettier --write",
+    "*.{js,mjs,cjs,ts}": "eslint --fix"
   }
 }

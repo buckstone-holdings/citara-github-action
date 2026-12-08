@@ -31,12 +31,14 @@ function readEvent(env: Env, readFile: ReadFile): Record<string, unknown> | null
 }
 
 /** True for a `pull_request*` event whose head repository is a fork. */
-export function isForkPullRequest(env: Env = process.env, readFile: ReadFile = defaultRead): boolean {
+export function isForkPullRequest(
+  env: Env = process.env,
+  readFile: ReadFile = defaultRead,
+): boolean {
   if (!env.GITHUB_EVENT_NAME?.startsWith("pull_request")) return false;
   const event = readEvent(env, readFile);
   const pr = event?.pull_request as
-    | { head?: { repo?: { fork?: boolean; full_name?: string } | null } }
-    | undefined;
+    { head?: { repo?: { fork?: boolean; full_name?: string } | null } } | undefined;
   const headRepo = pr?.head?.repo;
   if (!headRepo) return false;
   if (headRepo.fork === true) return true;

@@ -19890,7 +19890,7 @@ async function requestScan(inputs, deps = {}) {
   const body = JSON.stringify(buildBody(inputs));
   let lastError;
   for (let attempt = 0; attempt < 2; attempt += 1) {
-    let waitMs = 0;
+    let waitMs;
     try {
       const response = await fetchImpl(endpoint, {
         method: "POST",
@@ -19908,10 +19908,18 @@ async function requestScan(inputs, deps = {}) {
         try {
           parsed = await response.json();
         } catch {
-          throw new ApiError("The scan service returned an unreadable response.", 200, "bad_response");
+          throw new ApiError(
+            "The scan service returned an unreadable response.",
+            200,
+            "bad_response"
+          );
         }
         if (!isScanResponse(parsed)) {
-          throw new ApiError("The scan service returned an unexpected response.", 200, "bad_response");
+          throw new ApiError(
+            "The scan service returned an unexpected response.",
+            200,
+            "bad_response"
+          );
         }
         return parsed;
       }
@@ -20232,7 +20240,9 @@ async function run(deps = {}) {
     try {
       await core2.summary.write();
     } catch (error) {
-      core2.warning(`Could not write the job summary: ${error instanceof Error ? error.message : error}`);
+      core2.warning(
+        `Could not write the job summary: ${error instanceof Error ? error.message : error}`
+      );
     }
     core2.setOutput("score", String(result.score));
     core2.setOutput("grade", result.grade);

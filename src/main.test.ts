@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import type * as NodeFs from "node:fs";
 
 const core = vi.hoisted(() => ({
   setSecret: vi.fn(),
@@ -24,7 +25,10 @@ const okBody = (over: Record<string, unknown> = {}) => ({
   grade: "A",
   thresholds: { minScore: 75, minGrade: "B", scorePassed: true, gradePassed: true },
   report: { tier: "full" },
-  markdown: { summary: `<!-- ${MARKER} -->\n\n## Summary`, prComment: `<!-- ${MARKER} -->\n\n## PR` },
+  markdown: {
+    summary: `<!-- ${MARKER} -->\n\n## Summary`,
+    prComment: `<!-- ${MARKER} -->\n\n## PR`,
+  },
   plan: { id: "pro", redacted: false },
   ...over,
 });
@@ -39,8 +43,10 @@ const inputValues: Record<string, string> = {
   "github-token": "ghs_token",
   headers: "x-bypass: hdrsecret",
 };
-const getInput = (overrides: Record<string, string> = {}) => (name: string) =>
-  ({ ...inputValues, ...overrides })[name] ?? "";
+const getInput =
+  (overrides: Record<string, string> = {}) =>
+  (name: string) =>
+    ({ ...inputValues, ...overrides })[name] ?? "";
 
 function prEnv(extra: Record<string, string> = {}) {
   return {
@@ -53,12 +59,12 @@ function prEnv(extra: Record<string, string> = {}) {
 
 // Event file is read via node:fs; stub it.
 vi.mock("node:fs", async (orig) => {
-  const actual = await orig<typeof import("node:fs")>();
+  const actual = await orig<typeof NodeFs>();
   return {
     ...actual,
     readFileSync: (path: string, ...rest: unknown[]) =>
       path === "/event.json"
-        ? (globalThis as { __event?: string }).__event ?? "{}"
+        ? ((globalThis as { __event?: string }).__event ?? "{}")
         : (actual.readFileSync as (...a: unknown[]) => unknown)(path, ...rest),
   };
 });
@@ -112,7 +118,10 @@ describe("run: success paths", () => {
     expect(core.setOutput).toHaveBeenCalledWith("score", "92");
     expect(core.setOutput).toHaveBeenCalledWith("grade", "A");
     expect(core.setOutput).toHaveBeenCalledWith("passed", "true");
-    expect(core.setOutput).toHaveBeenCalledWith("report-url", "https://scan.test/account/reports/d/scan-1");
+    expect(core.setOutput).toHaveBeenCalledWith(
+      "report-url",
+      "https://scan.test/account/reports/d/scan-1",
+    );
     expect(core.setOutput).toHaveBeenCalledWith("scan-id", "scan-1");
     expect(core.setOutput).toHaveBeenCalledWith("report-json", JSON.stringify({ tier: "full" }));
     expect(core.setFailed).not.toHaveBeenCalled();
@@ -134,24 +143,39 @@ describe("run: success paths", () => {
   });
 
   it("updates the existing sticky comment instead of creating another", async () => {
-    const { fetchImpl, calls } = router(() => json(okBody()), [
-      { id: 3, body: "other" },
-      { id: 9, body: `<!-- ${MARKER} -->\nold` },
-    ]);
+    const { fetchImpl, calls } = router(
+      () => json(okBody()),
+      [
+        { id: 3, body: "other" },
+        { id: 9, body: `<!-- ${MARKER} -->\nold` },
+      ],
+    );
     await run({ getInput: getInput(), env: prEnv(), fetchImpl, sleep });
     const patch = calls.find((c) => c.method === "PATCH");
     expect(patch?.url).toContain("/issues/comments/9");
-    expect(calls.some((c) => c.method === "POST" && c.url.includes("/issues/7/comments"))).toBe(false);
+    expect(calls.some((c) => c.method === "POST" && c.url.includes("/issues/7/comments"))).toBe(
+      false,
+    );
   });
 
   it("skips the comment when comment-on-pr is false or the event is a push", async () => {
     const a = router(() => json(okBody()));
-    await run({ getInput: getInput({ "comment-on-pr": "false" }), env: prEnv(), fetchImpl: a.fetchImpl, sleep });
+    await run({
+      getInput: getInput({ "comment-on-pr": "false" }),
+      env: prEnv(),
+      fetchImpl: a.fetchImpl,
+      sleep,
+    });
     expect(a.calls).toHaveLength(1);
 
     setEvent({ ref: "refs/heads/main" });
     const b = router(() => json(okBody()));
-    await run({ getInput: getInput(), env: prEnv({ GITHUB_EVENT_NAME: "push" }), fetchImpl: b.fetchImpl, sleep });
+    await run({
+      getInput: getInput(),
+      env: prEnv({ GITHUB_EVENT_NAME: "push" }),
+      fetchImpl: b.fetchImpl,
+      sleep,
+    });
     expect(b.calls).toHaveLength(1);
   });
 
@@ -160,7 +184,9 @@ describe("run: success paths", () => {
       url.endsWith("/api/v1/scans") ? json(okBody()) : new Response("no", { status: 403 }),
     ) as unknown as typeof fetch;
     await run({ getInput: getInput(), env: prEnv(), fetchImpl, sleep });
-    expect(core.warning).toHaveBeenCalledWith(expect.stringContaining("Could not write the pull request comment"));
+    expect(core.warning).toHaveBeenCalledWith(
+      expect.stringContaining("Could not write the pull request comment"),
+    );
     expect(core.setFailed).not.toHaveBeenCalled();
   });
 });
@@ -192,7 +218,12 @@ describe("run: failed gate", () => {
 describe("run: API errors", () => {
   const cases: Array<[number, string, object, string]> = [
     [401, "unauthorized", {}, "https://scan.test/account/api-keys"],
-    [403, "domain_limit_reached", { upgradeUrl: "https://scan.test/account" }, "https://scan.test/account"],
+    [
+      403,
+      "domain_limit_reached",
+      { upgradeUrl: "https://scan.test/account" },
+      "https://scan.test/account",
+    ],
     [422, "invalid_request", {}, "bad thing"],
     [422, "target_not_allowed", {}, "bad thing"],
     [429, "rate_limited", {}, "Rate limited"],
@@ -201,25 +232,32 @@ describe("run: API errors", () => {
     [500, "internal_error", {}, "internal error"],
   ];
 
-  it.each(cases)("%s %s fails the job with an actionable message", async (status, code, extra, expected) => {
-    const { fetchImpl } = router(() =>
-      json({ error: { code, message: "bad thing", ...extra } }, status, { "retry-after": "1" }),
-    );
-    await run({ getInput: getInput(), env: prEnv(), fetchImpl, sleep });
-    expect(core.setFailed).toHaveBeenCalledWith(expect.stringContaining(expected));
-    expect(core.setOutput).toHaveBeenCalledWith("passed", "false");
-    expect(allLogged()).not.toContain(KEY);
-  });
+  it.each(cases)(
+    "%s %s fails the job with an actionable message",
+    async (status, code, extra, expected) => {
+      const { fetchImpl } = router(() =>
+        json({ error: { code, message: "bad thing", ...extra } }, status, { "retry-after": "1" }),
+      );
+      await run({ getInput: getInput(), env: prEnv(), fetchImpl, sleep });
+      expect(core.setFailed).toHaveBeenCalledWith(expect.stringContaining(expected));
+      expect(core.setOutput).toHaveBeenCalledWith("passed", "false");
+      expect(allLogged()).not.toContain(KEY);
+    },
+  );
 
   it("only warns when fail-on-error is false", async () => {
-    const { fetchImpl } = router(() => json({ error: { code: "unauthorized", message: "x" } }, 401));
+    const { fetchImpl } = router(() =>
+      json({ error: { code: "unauthorized", message: "x" } }, 401),
+    );
     await run({ getInput: getInput({ "fail-on-error": "false" }), env: prEnv(), fetchImpl, sleep });
     expect(core.setFailed).not.toHaveBeenCalled();
     expect(core.warning).toHaveBeenCalledWith(expect.stringContaining("API key invalid"));
   });
 
   it("handles a network failure after the retry", async () => {
-    const fetchImpl = vi.fn().mockRejectedValue(new Error(`socket ${KEY}`)) as unknown as typeof fetch;
+    const fetchImpl = vi
+      .fn()
+      .mockRejectedValue(new Error(`socket ${KEY}`)) as unknown as typeof fetch;
     await run({ getInput: getInput(), env: prEnv(), fetchImpl, sleep });
     expect(fetchImpl).toHaveBeenCalledTimes(2);
     expect(core.setFailed).toHaveBeenCalledWith(expect.stringContaining("Could not reach"));

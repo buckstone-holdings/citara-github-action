@@ -47,7 +47,9 @@ describe("buildBody", () => {
     expect(body).toMatchObject({ url: inputs.url, minScore: 75, minGrade: "B", timeoutMs: 10000 });
   });
   it("includes them when set", () => {
-    expect(buildBody({ ...inputs, siteType: "docs", scope: "page", headers: { a: "b" } })).toMatchObject({
+    expect(
+      buildBody({ ...inputs, siteType: "docs", scope: "page", headers: { a: "b" } }),
+    ).toMatchObject({
       siteType: "docs",
       scope: "page",
       headers: { a: "b" },
@@ -75,7 +77,9 @@ describe("requestScan", () => {
     [500, "internal_error"],
     [400, "other"],
   ])("does not retry %s %s", async (status, code) => {
-    const fetchImpl = vi.fn().mockResolvedValue(err(status, code, { upgradeUrl: "https://scan.test/account" }));
+    const fetchImpl = vi
+      .fn()
+      .mockResolvedValue(err(status, code, { upgradeUrl: "https://scan.test/account" }));
     const sleep = vi.fn();
     await expect(requestScan(inputs, { fetchImpl, sleep })).rejects.toMatchObject({ status, code });
     expect(fetchImpl).toHaveBeenCalledTimes(1);
@@ -103,8 +107,12 @@ describe("requestScan", () => {
   });
 
   it("gives up after a second 429", async () => {
-    const fetchImpl = vi.fn().mockImplementation(async () => err(429, "rate_limited", {}, { "retry-after": "1" }));
-    await expect(requestScan(inputs, { fetchImpl, sleep: vi.fn() })).rejects.toMatchObject({ code: "rate_limited" });
+    const fetchImpl = vi
+      .fn()
+      .mockImplementation(async () => err(429, "rate_limited", {}, { "retry-after": "1" }));
+    await expect(requestScan(inputs, { fetchImpl, sleep: vi.fn() })).rejects.toMatchObject({
+      code: "rate_limited",
+    });
     expect(fetchImpl).toHaveBeenCalledTimes(2);
   });
 
@@ -114,7 +122,9 @@ describe("requestScan", () => {
       .mockResolvedValueOnce(err(status, "service_unavailable"))
       .mockResolvedValueOnce(json(okBody));
     const sleep = vi.fn().mockResolvedValue(undefined);
-    await expect(requestScan(inputs, { fetchImpl, sleep })).resolves.toMatchObject({ passed: true });
+    await expect(requestScan(inputs, { fetchImpl, sleep })).resolves.toMatchObject({
+      passed: true,
+    });
     expect(fetchImpl).toHaveBeenCalledTimes(2);
     expect(sleep).toHaveBeenCalledTimes(1);
   });
@@ -158,10 +168,14 @@ describe("describeApiError", () => {
   it.each(["invalid_request", "target_not_allowed"])("shows the message for %s", (code) => {
     expect(describeApiError(e(code), "x")).toContain("server said");
   });
-  it.each(["rate_limited", "target_unreachable", "service_unavailable", "internal_error", "network_error", "weird"])(
-    "maps %s",
-    (code) => {
-      expect(describeApiError(e(code), "x").length).toBeGreaterThan(10);
-    },
-  );
+  it.each([
+    "rate_limited",
+    "target_unreachable",
+    "service_unavailable",
+    "internal_error",
+    "network_error",
+    "weird",
+  ])("maps %s", (code) => {
+    expect(describeApiError(e(code), "x").length).toBeGreaterThan(10);
+  });
 });
